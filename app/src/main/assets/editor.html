@@ -1,0 +1,56 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>محرر عودة الماء</title>
+<style>
+body{margin:0;font-family:sans-serif;background:#17323a;color:#fff;overflow:hidden}
+#bar{padding:10px;display:flex;gap:8px;align-items:center;background:#0f252c}
+button{background:#e8a33d;border:0;border-radius:10px;padding:10px 14px;font-size:16px}
+#scene{position:relative;height:calc(100vh - 58px);overflow-x:auto;overflow-y:hidden;background:linear-gradient(#8fd0e8 0 55%,#5f7a3a 55% 62%,#7c5a34 62%)}
+#world{position:relative;width:3600px;height:100%}
+.el{position:absolute;bottom:18%;touch-action:none;text-align:center;cursor:grab}
+.el img{width:100%;pointer-events:none}
+.el span{display:block;background:rgba(0,0,0,.55);border-radius:8px;padding:2px 6px;font-size:14px}
+#plank{height:14px;background:repeating-linear-gradient(90deg,#a97c46 0 24px,#8a6238 24px 32px);border-radius:4px}
+#out{position:fixed;inset:auto 10px 10px 10px;background:#fff;color:#111;border-radius:12px;padding:12px;display:none;white-space:pre-wrap;direction:ltr;text-align:left}
+</style></head><body>
+<div id="bar"><b>محرر مشهد اليابسة</b><button onclick="save()">حفظ</button><button onclick="send()">إرسال الترتيب</button><button onclick="reset()">تصفير</button></div>
+<div id="scene"><div id="world"></div></div><div id="out"></div>
+<script>
+const defs=[
+ {id:'house',name:'البيت',x:1270,w:540,img:'housefront.webp'},
+ {id:'net',name:'الشبكة',x:1780,w:160,img:'chores.webp',cell:[2,0]},
+ {id:'plank',name:'اللوح',x:1990,w:190,plank:true},
+ {id:'dog',name:'الكلب',x:2204,w:110,img:'stuckbuffalo.webp',cell:[0,1]},
+ {id:'buffalo',name:'الجاموسة',x:2700,w:190,img:'stuckbuffalo.webp',cell:[0,0]},
+ {id:'boat',name:'المشحوف',x:3261,w:350,img:'boat.webp'}
+];
+let items=JSON.parse(localStorage.getItem('layout')||'null')||defs.map(d=>({id:d.id,x:d.x,w:d.w}));
+const world=document.getElementById('world');
+function draw(){
+ world.innerHTML='';
+ for(const d of defs){
+  const it=items.find(i=>i.id===d.id);
+  const el=document.createElement('div');el.className='el';el.style.left=(it.x-it.w/2)+'px';el.style.width=it.w+'px';
+  if(d.plank)el.innerHTML='<div id="plank"></div><span>'+d.name+' '+it.x+'</span>';
+  else if(d.cell){
+    const c=document.createElement('canvas');c.width=300;c.height=300;c.style.width='100%';
+    const im=new Image();im.src=d.img;im.onload=()=>c.getContext('2d').drawImage(im,d.cell[0]*300,d.cell[1]*300,300,300,0,0,300,300);
+    el.appendChild(c);el.insertAdjacentHTML('beforeend','<span>'+d.name+' '+it.x+'</span>');
+  }else el.innerHTML='<img src="'+d.img+'"><span>'+d.name+' '+it.x+'</span>';
+  el.onpointerdown=e=>{
+    el.setPointerCapture(e.pointerId);const sx=e.clientX,ox=it.x;
+    el.onpointermove=ev=>{it.x=Math.round(ox+(ev.clientX-sx));el.style.left=(it.x-it.w/2)+'px';el.querySelector('span').textContent=d.name+' '+it.x;};
+    el.onpointerup=()=>{el.onpointermove=null;save();};
+  };
+  world.appendChild(el);
+ }
+}
+function save(){localStorage.setItem('layout',JSON.stringify(items));}
+function reset(){items=defs.map(d=>({id:d.id,x:d.x,w:d.w}));save();draw();}
+function send(){
+ const text=JSON.stringify(items);
+ const out=document.getElementById('out');out.style.display='block';out.textContent=text;
+ if(navigator.share)navigator.share({title:'ترتيب المشهد',text});
+ else if(navigator.clipboard)navigator.clipboard.writeText(text);
+}
+draw();
+</script></body></html>
