@@ -7,8 +7,8 @@
 button.ghost{background:#274b57;color:#fff}
 #tabs{display:flex;gap:6px;padding:7px 8px;background:#173a45;overflow-x:auto}
 #tabs button{background:#274b57;color:#fff;white-space:nowrap}#tabs button.on{background:#e8a33d;color:#111}
-#scene{position:relative;height:calc(100vh - 190px);overflow-x:auto;overflow-y:hidden;background:linear-gradient(#8fd0e8 0 55%,#5f7a3a 55% 62%,#7c5a34 62%)}
-#world{position:relative;width:3600px;height:100%}
+#scene{position:relative;height:calc(100vh - 190px);overflow:auto;background:linear-gradient(#8fd0e8 0 55%,#5f7a3a 55% 62%,#7c5a34 62%)}
+#world{position:relative;width:3600px;height:540px;transform-origin:top right}
 #bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55;pointer-events:none}
 .el{position:absolute;touch-action:none;text-align:center;cursor:grab;transform:translate(-50%,-100%)}
 .el img,.el canvas{width:100%;pointer-events:none;display:block}
@@ -29,7 +29,7 @@ button.ghost{background:#274b57;color:#fff}
 <button onclick="send()">إرسال المشروع</button>
 <button class="ghost" onclick="moveScene(-1)">المشهد قبل</button>
 <button class="ghost" onclick="moveScene(1)">المشهد بعد</button>
-<button class="ghost" onclick="resetScene()">تصفير المشهد</button></div>
+<button class="ghost" onclick="resetScene()">تصفير المشهد</button><button class="ghost" onclick="fit()">عرض الكل</button><button class="ghost" onclick="near()">تقريب</button><button class="ghost" onclick="zoomBy(1.25)">تكبير +</button><button class="ghost" onclick="zoomBy(.8)">تصغير −</button><input id="zoom" type="range" min="10" max="120" value="30" oninput="setZoom(this.value)"></div>
 <div id="tabs"></div>
 <div id="scene"><div id="world"></div></div>
 <div id="panel"><span id="selname">اختر عنصراً واسحبه</span>
@@ -127,5 +127,11 @@ function copyOut(){const t=$('out');t.select();if(navigator.clipboard)navigator.
 function send(){save();const text=exportText();openSheet();$('out').value=text;
  if(navigator.share)navigator.share({title:'مشروع عودة الماء',text}).catch(()=>{});
  else if(navigator.clipboard)navigator.clipboard.writeText(text)}
-draw();
+let zoomK=.3;
+function applyZoom(){document.getElementById('world').style.transform='scale('+zoomK+')';document.getElementById('zoom').value=Math.round(zoomK*100);}
+function fit(){const sc=document.getElementById('scene');zoomK=sc.clientWidth/3600;applyZoom();sc.scrollLeft=0;}
+function near(){zoomK=.55;applyZoom();}
+function zoomBy(f){zoomK=Math.min(1.2,Math.max(.1,zoomK*f));applyZoom();}
+function setZoom(v){zoomK=v/100;applyZoom();}
+window.addEventListener('resize',fit);draw();fit();
 </script></body></html>
