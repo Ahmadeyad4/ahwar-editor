@@ -1,56 +1,131 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>محرر عودة الماء</title>
 <style>
-body{margin:0;font-family:sans-serif;background:#17323a;color:#fff;overflow:hidden}
-#bar{padding:10px;display:flex;gap:8px;align-items:center;background:#0f252c}
-button{background:#e8a33d;border:0;border-radius:10px;padding:10px 14px;font-size:16px}
-#scene{position:relative;height:calc(100vh - 58px);overflow-x:auto;overflow-y:hidden;background:linear-gradient(#8fd0e8 0 55%,#5f7a3a 55% 62%,#7c5a34 62%)}
+*{box-sizing:border-box}body{margin:0;font-family:sans-serif;background:#122b33;color:#fff;overflow:hidden}
+#bar{padding:8px;display:flex;gap:6px;align-items:center;background:#0c2027;flex-wrap:wrap}
+#bar b{font-size:17px}button{background:#e8a33d;border:0;border-radius:9px;padding:9px 12px;font-size:15px;font-weight:bold}
+button.ghost{background:#274b57;color:#fff}
+#tabs{display:flex;gap:6px;padding:7px 8px;background:#173a45;overflow-x:auto}
+#tabs button{background:#274b57;color:#fff;white-space:nowrap}#tabs button.on{background:#e8a33d;color:#111}
+#scene{position:relative;height:calc(100vh - 190px);overflow-x:auto;overflow-y:hidden;background:linear-gradient(#8fd0e8 0 55%,#5f7a3a 55% 62%,#7c5a34 62%)}
 #world{position:relative;width:3600px;height:100%}
-.el{position:absolute;bottom:18%;touch-action:none;text-align:center;cursor:grab}
-.el img{width:100%;pointer-events:none}
-.el span{display:block;background:rgba(0,0,0,.55);border-radius:8px;padding:2px 6px;font-size:14px}
-#plank{height:14px;background:repeating-linear-gradient(90deg,#a97c46 0 24px,#8a6238 24px 32px);border-radius:4px}
-#out{position:fixed;inset:auto 10px 10px 10px;background:#fff;color:#111;border-radius:12px;padding:12px;display:none;white-space:pre-wrap;direction:ltr;text-align:left}
+#bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55;pointer-events:none}
+.el{position:absolute;touch-action:none;text-align:center;cursor:grab;transform:translate(-50%,-100%)}
+.el img,.el canvas{width:100%;pointer-events:none;display:block}
+.el span{display:inline-block;background:rgba(0,0,0,.6);border-radius:8px;padding:2px 7px;font-size:13px;white-space:nowrap}
+.el.sel{outline:3px dashed #ffd166;outline-offset:2px}
+.plank{height:14px;background:repeating-linear-gradient(90deg,#a97c46 0 24px,#8a6238 24px 32px);border-radius:4px}
+#panel{height:88px;background:#0c2027;padding:7px 9px;display:flex;gap:8px;align-items:center;overflow-x:auto}
+#panel label{font-size:13px;white-space:nowrap}input[type=text],textarea{background:#fff;color:#111;border:0;border-radius:8px;padding:8px;font-size:15px}
+#mission{min-width:220px}#selname{font-weight:bold;color:#ffd166;white-space:nowrap}
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;z-index:9;padding:14px}
+#sheet .box{background:#173a45;border-radius:14px;padding:14px;max-height:94vh;overflow:auto}
+#sheet textarea{width:100%;min-height:90px;margin:5px 0 12px}
+#out{width:100%;min-height:150px;direction:ltr;text-align:left;font-size:12px}
 </style></head><body>
-<div id="bar"><b>محرر مشهد اليابسة</b><button onclick="save()">حفظ</button><button onclick="send()">إرسال الترتيب</button><button onclick="reset()">تصفير</button></div>
-<div id="scene"><div id="world"></div></div><div id="out"></div>
+<div id="bar"><b>محرر عودة الماء</b>
+<button onclick="save(true)">حفظ</button>
+<button onclick="openSheet()">المهمة والحوارات والخطوات</button>
+<button onclick="send()">إرسال المشروع</button>
+<button class="ghost" onclick="moveScene(-1)">المشهد قبل</button>
+<button class="ghost" onclick="moveScene(1)">المشهد بعد</button>
+<button class="ghost" onclick="resetScene()">تصفير المشهد</button></div>
+<div id="tabs"></div>
+<div id="scene"><div id="world"></div></div>
+<div id="panel"><span id="selname">اختر عنصراً واسحبه</span>
+<label>الحجم <input id="size" type="range" min="40" max="900" value="160" oninput="setSize(this.value)"></label>
+<label>المهمة <input id="mission" type="text" oninput="cur().mission=this.value;save()"></label></div>
+<div id="sheet"><div class="box">
+<h3 id="sheetTitle"></h3>
+<label>المهمة</label><textarea id="fMission"></textarea>
+<label>الحوارات (سطر لكل شخصية)</label><textarea id="fDialogue"></textarea>
+<label>الخطوات والأحداث بالترتيب (سطر لكل خطوة)</label><textarea id="fSteps"></textarea>
+<button onclick="closeSheet()">حفظ وإغلاق</button>
+<h3>نص المشروع للإرسال</h3><textarea id="out" readonly></textarea>
+<button onclick="copyOut()">نسخ النص</button> <button class="ghost" onclick="document.getElementById('sheet').style.display='none'">إغلاق</button>
+</div></div>
 <script>
-const defs=[
- {id:'house',name:'البيت',x:1270,w:540,img:'housefront.webp'},
- {id:'net',name:'الشبكة',x:1780,w:160,img:'chores.webp',cell:[2,0]},
- {id:'plank',name:'اللوح',x:1990,w:190,plank:true},
- {id:'dog',name:'الكلب',x:2204,w:110,img:'stuckbuffalo.webp',cell:[0,1]},
- {id:'buffalo',name:'الجاموسة',x:2700,w:190,img:'stuckbuffalo.webp',cell:[0,0]},
- {id:'boat',name:'المشحوف',x:3261,w:350,img:'boat.webp'}
+const DEFS=[
+{id:'house',name:'البيت',bg:'house.webp',mission:'افتح صندوق أبيك',dialogue:'',steps:'يصحى إيليا وحده\nيفتح الصندوق مباشرة\nياخذ الخارطة',els:[
+ {id:'bed',name:'الفراش',x:650,y:430,w:330,img:'bed.webp',cell:[0,0,480,240]},
+ {id:'ilya',name:'إيليا',x:1050,y:450,w:150,img:'ilyaturn.webp',cell:[0,0,300,300]},
+ {id:'ella',name:'إيلا',x:1350,y:450,w:140,img:'ellaturn.webp',cell:[0,0,300,300]},
+ {id:'mother',name:'الأم',x:1650,y:450,w:150,img:'npcturn.webp',cell:[0,0,300,300]},
+ {id:'chest',name:'الصندوق',x:2050,y:450,w:170,img:'houseprops.webp',cell:[0,0,300,300]},
+ {id:'door',name:'الباب',x:2650,y:470,w:220,img:'housedoors.webp',cell:[0,0,941,334]}]},
+{id:'land',name:'اليابسة',bg:'marsh.webp',mission:'صلّح الشبكة الممزقة',dialogue:'',steps:'ياخذ حزمة القصب من البيت\nيصلّح الشبكة برّه البيت\nينطي الكلب أكل\nيخلّص الجاموسة العالقة\nالوداع عند المرسى\nيركب المشحوف',els:[
+ {id:'house',name:'البيت',x:1270,y:450,w:540,img:'housefront.webp'},
+ {id:'net',name:'الشبكة',x:1780,y:450,w:160,img:'chores.webp',cell:[600,0,300,300]},
+ {id:'plank',name:'اللوح',x:1990,y:450,w:190,plank:true},
+ {id:'dog',name:'الكلب',x:2204,y:450,w:110,img:'stuckbuffalo.webp',cell:[0,300,300,300]},
+ {id:'buffalo',name:'الجاموسة',x:2700,y:450,w:220,img:'stuckbuffalo.webp',cell:[0,0,300,300]},
+ {id:'boat',name:'المشحوف',x:3261,y:470,w:350,img:'boat.webp'}]},
+{id:'sail',name:'الإبحار وممر الهمس',bg:'whisper.webp',mission:'ادفع حزمة القصب بالمشحوف',dialogue:'',steps:'يجدّف بالمشحوف\nيدفع حزمة القصب\nيرفع طرف الجذع بالمردي\nيعبر ممر الهمس',els:[
+ {id:'boat',name:'المشحوف',x:700,y:470,w:380,img:'boat.webp'},
+ {id:'ilya',name:'إيليا',x:700,y:430,w:130,img:'ilyaturn.webp',cell:[0,0,300,300]},
+ {id:'birds',name:'الطيور',x:1500,y:220,w:300,img:'birds.webp',cell:[0,0,300,240]},
+ {id:'buffalo',name:'الجاموس الأبيض',x:2200,y:450,w:280,img:'buffalo.webp',cell:[0,0,300,220]},
+ {id:'fish',name:'السمك',x:2900,y:500,w:220,img:'fish.webp',cell:[0,0,300,240]}]},
+{id:'village',name:'القرية',bg:'village.webp',mission:'كلّم الجيران',dialogue:'',steps:'ينزل عند القرية العائمة\nيكلّم الجيران على جزر منفصلة\nيعبر الجسور بين الجزر',els:[
+ {id:'boat',name:'المشحوف',x:600,y:470,w:350,img:'boat.webp'},
+ {id:'fisher',name:'الصياد',x:1300,y:450,w:150,img:'npcturn.webp',cell:[0,0,300,300]},
+ {id:'ummsalim',name:'أم سالم',x:1900,y:400,w:150,img:'npcturn.webp',cell:[300,0,300,300]},
+ {id:'boy',name:'الولد فوق التل',x:2500,y:330,w:140,img:'npcturn.webp',cell:[600,0,300,300]},
+ {id:'seller',name:'البائع',x:3100,y:450,w:150,img:'npcturn.webp',cell:[900,0,300,300]}]},
+{id:'hideout',name:'المخبأ والسمكة الكبيرة',bg:'marsh.webp',mission:'اصطد السمكة الكبيرة',dialogue:'',steps:'يوصل للمخبأ السري\nيحل لغز سلة الثقل\nيصطاد السمكة الكبيرة',els:[
+ {id:'boat',name:'المشحوف',x:700,y:470,w:350,img:'boat.webp'},
+ {id:'ilya',name:'إيليا',x:1200,y:450,w:150,img:'ilyaturn.webp',cell:[0,0,300,300]},
+ {id:'props',name:'أدوات المخبأ',x:2000,y:450,w:260,img:'props.webp',cell:[0,0,300,300]},
+ {id:'bigfish',name:'السمكة الكبيرة',x:2900,y:500,w:320,img:'fish.webp',cell:[300,0,300,240]}]},
+{id:'stampede',name:'هروب الجاموس',bg:'dryland.webp',mission:'اركض كدام القطيع',dialogue:'',steps:'يركض كدام قطيع الجاموس\nيتجنب الحفر ويتسلق العقبات\nيختبئ داخل القصب\nيصعد التل بالدرج ويشوف العسكر',els:[
+ {id:'herd',name:'قطيع الجاموس',x:700,y:450,w:420,img:'stampede.webp',cell:[0,0,360,240]},
+ {id:'ilya',name:'إيليا يركض',x:1500,y:450,w:170,img:'ilyarun.webp',cell:[0,0,300,300]},
+ {id:'fence',name:'سياج القصب',x:2100,y:450,w:260,img:'obstacles.webp',cell:[0,0,360,300]},
+ {id:'coop',name:'قفص الدجاج',x:2700,y:450,w:260,img:'obstacles.webp',cell:[1080,0,360,300]},
+ {id:'military',name:'العسكر والآليات',x:3300,y:450,w:340,img:'military.webp',cell:[0,0,420,240]}]}
 ];
-let items=JSON.parse(localStorage.getItem('layout')||'null')||defs.map(d=>({id:d.id,x:d.x,w:d.w}));
-const world=document.getElementById('world');
-function draw(){
- world.innerHTML='';
- for(const d of defs){
-  const it=items.find(i=>i.id===d.id);
-  const el=document.createElement('div');el.className='el';el.style.left=(it.x-it.w/2)+'px';el.style.width=it.w+'px';
-  if(d.plank)el.innerHTML='<div id="plank"></div><span>'+d.name+' '+it.x+'</span>';
-  else if(d.cell){
-    const c=document.createElement('canvas');c.width=300;c.height=300;c.style.width='100%';
-    const im=new Image();im.src=d.img;im.onload=()=>c.getContext('2d').drawImage(im,d.cell[0]*300,d.cell[1]*300,300,300,0,0,300,300);
-    el.appendChild(c);el.insertAdjacentHTML('beforeend','<span>'+d.name+' '+it.x+'</span>');
-  }else el.innerHTML='<img src="'+d.img+'"><span>'+d.name+' '+it.x+'</span>';
-  el.onpointerdown=e=>{
-    el.setPointerCapture(e.pointerId);const sx=e.clientX,ox=it.x;
-    el.onpointermove=ev=>{it.x=Math.round(ox+(ev.clientX-sx));el.style.left=(it.x-it.w/2)+'px';el.querySelector('span').textContent=d.name+' '+it.x;};
-    el.onpointerup=()=>{el.onpointermove=null;save();};
-  };
+let project;
+try{project=JSON.parse(localStorage.getItem('ahwarProject')||'null')}catch(e){project=null}
+if(!project||!project.scenes)project={scenes:JSON.parse(JSON.stringify(DEFS))};
+let curIdx=0,selId=null;
+const $=id=>document.getElementById(id);
+const cur=()=>project.scenes[curIdx];
+function save(show){localStorage.setItem('ahwarProject',JSON.stringify(project));if(show)$('selname').textContent='انحفظ ✓'}
+function drawTabs(){$('tabs').innerHTML='';project.scenes.forEach((s,i)=>{const b=document.createElement('button');b.textContent=(i+1)+'. '+s.name;if(i===curIdx)b.className='on';b.onclick=()=>{curIdx=i;selId=null;draw()};$('tabs').appendChild(b)})}
+function draw(){drawTabs();const s=cur();$('mission').value=s.mission||'';
+ const world=$('world');world.innerHTML='';
+ if(s.bg){const bg=document.createElement('img');bg.id='bg';bg.src=s.bg;world.appendChild(bg)}
+ for(const d of s.els){
+  const el=document.createElement('div');el.className='el'+(d.id===selId?' sel':'');
+  el.style.left=d.x+'px';el.style.top=d.y+'px';el.style.width=d.w+'px';
+  if(d.plank)el.innerHTML='<div class="plank"></div><span>'+d.name+' '+d.x+'</span>';
+  else if(d.cell){const c=document.createElement('canvas');c.width=d.cell[2];c.height=d.cell[3];
+   const im=new Image();im.onload=()=>c.getContext('2d').drawImage(im,d.cell[0],d.cell[1],d.cell[2],d.cell[3],0,0,d.cell[2],d.cell[3]);im.src=d.img;
+   el.appendChild(c);el.insertAdjacentHTML('beforeend','<span>'+d.name+' '+d.x+'</span>');}
+  else el.innerHTML='<img src="'+d.img+'"><span>'+d.name+' '+d.x+'</span>';
+  el.onpointerdown=e=>{e.preventDefault();selId=d.id;$('selname').textContent=d.name+' — x:'+d.x+' y:'+d.y;$('size').value=d.w;
+   document.querySelectorAll('.el').forEach(x=>x.classList.remove('sel'));el.classList.add('sel');
+   el.setPointerCapture(e.pointerId);const sx=e.clientX,sy=e.clientY,ox=d.x,oy=d.y;
+   el.onpointermove=ev=>{d.x=Math.max(0,Math.round(ox+ev.clientX-sx));d.y=Math.max(60,Math.round(oy+ev.clientY-sy));
+    el.style.left=d.x+'px';el.style.top=d.y+'px';el.querySelector('span').textContent=d.name+' '+d.x;
+    $('selname').textContent=d.name+' — x:'+d.x+' y:'+d.y};
+   el.onpointerup=()=>{el.onpointermove=null;save()};};
   world.appendChild(el);
- }
-}
-function save(){localStorage.setItem('layout',JSON.stringify(items));}
-function reset(){items=defs.map(d=>({id:d.id,x:d.x,w:d.w}));save();draw();}
-function send(){
- const text=JSON.stringify(items);
- const out=document.getElementById('out');out.style.display='block';out.textContent=text;
- if(navigator.share)navigator.share({title:'ترتيب المشهد',text});
- else if(navigator.clipboard)navigator.clipboard.writeText(text);
-}
+ }}
+function setSize(v){const d=cur().els.find(e=>e.id===selId);if(!d)return;d.w=+v;save();draw()}
+function moveScene(dir){const j=curIdx+dir;if(j<0||j>=project.scenes.length)return;
+ const t=project.scenes[curIdx];project.scenes[curIdx]=project.scenes[j];project.scenes[j]=t;curIdx=j;save();draw()}
+function resetScene(){const def=DEFS.find(d=>d.id===cur().id);project.scenes[curIdx]=JSON.parse(JSON.stringify(def));selId=null;save();draw()}
+function openSheet(){const s=cur();$('sheetTitle').textContent=s.name;$('fMission').value=s.mission||'';
+ $('fDialogue').value=s.dialogue||'';$('fSteps').value=s.steps||'';$('out').value=exportText();$('sheet').style.display='block'}
+function closeSheet(){const s=cur();s.mission=$('fMission').value;s.dialogue=$('fDialogue').value;s.steps=$('fSteps').value;
+ save();$('sheet').style.display='none';draw()}
+function exportText(){return JSON.stringify({game:'عودة الماء',scenes:project.scenes.map(s=>({id:s.id,name:s.name,mission:s.mission,dialogue:s.dialogue,steps:s.steps,
+ elements:s.els.map(e=>({id:e.id,name:e.name,x:e.x,y:e.y,w:e.w}))}))},null,1)}
+function copyOut(){const t=$('out');t.select();if(navigator.clipboard)navigator.clipboard.writeText(t.value);else document.execCommand('copy');
+ $('selname').textContent='اننسخ المشروع ✓ ابعثه هنا'}
+function send(){save();const text=exportText();openSheet();$('out').value=text;
+ if(navigator.share)navigator.share({title:'مشروع عودة الماء',text}).catch(()=>{});
+ else if(navigator.clipboard)navigator.clipboard.writeText(text)}
 draw();
 </script></body></html>
